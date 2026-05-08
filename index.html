@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>5-9 용사단 월드 보스 레이드 & 수호수 빈이 키우기</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap');
+        
+        html, body { font-family: 'Gowun Dodum', sans-serif; background: #2c3e50; margin: 0; padding: 20px 10px; color: #333; height: auto; min-height: 100%; }
+        .app-container { background: white; width: 100%; max-width: 550px; margin: 0 auto; border-radius: 20px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); box-sizing: border-box; position: relative; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #FFD1DC; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ffb6c1; }
+
+        .view { display: none; }
+        .view.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+        @keyframes critShake { 0%, 100% { transform: translate(0, 0); } 20%, 60% { transform: translate(-8px, 4px); } 40%, 80% { transform: translate(8px, -4px); } }
+        
+        /* 🐾 이모티콘 애니메이션 */
+        @keyframes floatEmoji { 
+            0% { transform: translateY(0) scale(0.5) rotate(-10deg); opacity: 1; } 
+            50% { transform: translateY(-50px) scale(1.2) rotate(10deg); } 
+            100% { transform: translateY(-100px) scale(1) rotate(-10deg); opacity: 0; } 
+        }
+        .floating-emoji { position: fixed; font-size: 2.5rem; pointer-events: none; z-index: 10002; animation: floatEmoji 1s ease-out forwards; text-shadow: 2px 2px 0px rgba(0,0,0,0.1); }
+
+        .shake-effect { animation: shake 0.3s; }
+        .crit-shake-effect { animation: critShake 0.4s; }
+        
+        .input-group { margin-bottom: 15px; text-align: left; }
+        label { display: block; font-size: 0.85rem; margin-bottom: 5px; color: #666; font-weight:bold; }
+        input[type="text"], input[type="password"], input[type="number"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ddd; box-sizing: border-box; font-size: 1rem; }
+        button { padding: 12px; border-radius: 12px; border: none; cursor: pointer; font-weight: bold; width: 100%; margin-bottom: 10px; font-family: 'Gowun Dodum', sans-serif; transition: 0.1s; }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #ccc !important; color: #666 !important; cursor: not-allowed; box-shadow: none !important; transform: none !important; }
+        
+        .btn-main { background: #FFD1DC; color: #333; }
+        .btn-sub { background: #f0f0f0; color: #666; width: auto; padding: 5px 15px; }
+        .btn-cost { background: #f39c12; color: white; }
+        .btn-buff { background: #f1c40f; color: #333; font-size: 1.1rem; box-shadow: 0 4px 0 #d4ac0d; margin-top: 10px; }
+        .btn-danger { background: #e74c3c; color: white; }
+        
+        .tab-menu { display: flex; gap: 5px; margin-bottom: 20px; border-bottom: 1px solid #eee; overflow-x: auto; white-space: nowrap; }
+        .tab { flex: 1; text-align: center; padding: 10px 5px; cursor: pointer; color: #aaa; font-size: 0.85rem; }
+        .tab.active { color: #333; border-bottom: 3px solid #FFD1DC; font-weight: bold; }
+        
+        .table-wrapper { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin: 0; }
+        th { padding: 8px 3px; background: #f8f8f8; border-bottom: 2px solid #ddd; white-space: nowrap; position: sticky; top: 0; z-index: 10; }
+        td { padding: 8px 3px; border-bottom: 1px solid #eee; text-align: center; vertical-align: middle; }
+        input[type="checkbox"] { transform: scale(1.3); cursor: pointer; }
+
+        .stat-highlight { font-size:1.2rem; font-weight:bold; color:#e74c3c; letter-spacing:-0.5px; }
+        .soul-highlight { font-size:1.5rem; font-weight:bold; color:#e67e22; }
+        .title-badge { display:inline-block; padding:3px 8px; background:#f39c12; color:white; font-size:0.75rem; border-radius:5px; margin-bottom:5px; font-weight:bold; }
+        
+        #reward-popup { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:10001; background:white; padding:30px; border-radius:20px; box-shadow:0 0 50px rgba(0,0,0,0.5); text-align:center; width:85%; max-width:380px; border:6px solid #FFD1DC; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { from { transform: translate(-50%, -50%) scale(0.5); opacity:0; } to { transform: translate(-50%, -50%) scale(1); opacity:1; } }
+
+        /* 🐾 펫 컨테이너 & 다중 레이어 (수정됨: 높이를 키우고 가득 채움) */
+        .pet-container { position: relative; width: 100%; height: 350px; margin: 0 auto 15px auto; display: flex; justify-content: center; align-items: center; }
+        .pet-bg { width: 100%; height: 100%; object-fit: contain; position: absolute; top:0; left:0; z-index: 1; pointer-events: none; display: none; }
+        .pet-base { width: 100%; height: 100%; object-fit: contain; position: absolute; top:0; left:0; z-index: 2; transition: 0.3s; }
+        
+        .progress-box { background: #f9f9f9; padding: 10px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #eee; }
+        .progress-bar-bg { background: #ddd; border-radius: 10px; height: 12px; width: 100%; overflow: hidden; margin-top: 5px; position: relative; }
+        .progress-bar-fill { height: 100%; width: 0%; transition: width 0.5s ease-out; }
+        .fill-stroke { background: #3498db; }
+        .fill-feed { background: #e67e22; }
+        .fill-item { background: #9b59b6; }
+        
+        #title-book-modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; padding:20px; box-sizing:border-box; }
+        .title-book-content { background:white; width:100%; max-width:500px; max-height:85vh; overflow-y:auto; border-radius:20px; padding:20px; }
+        .title-item { border:2px solid #eee; border-radius:10px; padding:10px; margin-bottom:10px; text-align:left; display:flex; justify-content:space-between; align-items:center; }
+        .title-item.locked { background:#f9f9f9; opacity:0.6; filter:grayscale(100%); }
+        .title-item.unlocked { border-color:#f1c40f; background:#fffdf2; }
+        
+        #giftbox-panel { overflow: hidden; transition: max-height 0.3s ease-out; max-height: 0; }
+        
+        /* 확률표 모달 스타일 추가 */
+        .prob-table-wrapper table { margin-bottom:15px; border: 1px solid #ddd; border-radius: 5px; overflow: hidden; }
+        .prob-table-wrapper th { background: #fdfdfd; border-bottom: 1px solid #ddd; font-weight: bold; }
+        .prob-table-wrapper td { border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<div class="app-container" id="main-container">
+
+    <div id="reward-popup">
+        <h2 style="margin:0; color:#e67e22;">🎁 알림!</h2>
+        <div id="reward-reason" style="margin:15px 0; font-weight:bold; font-size:1.1rem; color:#2c3e50;"></div>
+        <div id="reward-amount" style="font-size:2rem; font-weight:bold; color:#e74c3c; margin-bottom:20px;"></div>
+        <button onclick="closeRewardPopup()" class="btn-main" style="margin:0; background:#FFD1DC; padding:15px; font-size:1.2rem; box-shadow: 0 4px 0 #d19ba8;">확인</button>
+    </div>
+    
+    <div id="view-auth" class="view active">
+        <h2 style="text-align: center;">🛡️ 5-9 용사단 입구</h2>
+        <div class="tab-menu">
+            <div id="tab-login" class="tab active" onclick="switchAuthMode('login')">로그인</div>
+            <div id="tab-signup" class="tab" onclick="switchAuthMode('signup')">캐릭터 생성</div>
+        </div>
+        <div class="input-group"><label>아이디</label><input type="text" id="auth-id" placeholder="아이디 입력"></div>
+        <div class="input-group" id="name-group" style="display: none;"><label>실제 이름 (선생님 확인용)</label><input type="text" id="auth-name" placeholder="본인 이름"></div>
+        <div class="input-group" id="nickname-group" style="display: none;"><label>캐릭터 이름 (친구들에게 보일 닉네임)</label><input type="text" id="auth-nickname" placeholder="게임에서 사용할 이름"></div>
+        <div class="input-group"><label>비밀번호</label><input type="password" id="auth-pw" placeholder="6자리 이상"></div>
+        <button class="btn-main" id="btn-auth-submit" onclick="handleAuth()">접속하기</button>
+    </div>
+
+    <div id="view-teacher" class="view">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0;">👨‍🏫 마스터 조종실</h3>
+            <button onclick="logout()" class="btn-sub" style="margin:0;">로그아웃</button>
+        </div>
+
+        <div class="tab-menu" style="margin-bottom:15px; background:#f9f9f9; border-radius:10px; padding:5px;">
+            <div id="tab-master-boss" class="tab active" onclick="switchMasterTab('boss')">⚙️ 시스템&보스</div>
+            <div id="tab-master-guardian" class="tab" onclick="switchMasterTab('guardian')">🐾 수호수</div>
+            <div id="tab-master-student" class="tab" onclick="switchMasterTab('student')">📋 학생관리</div>
+            <div id="tab-master-log" class="tab" onclick="switchMasterTab('log')">📜 기록/로그</div>
+        </div>
+        
+        <div id="master-content-boss">
+            <div id="teacher-expected-damage" style="font-weight:bold; color:#8e44ad; text-align:center; padding:15px; background:#f4ebf8; border:2px dashed #9b59b6; border-radius:10px; margin-bottom:15px;">
+                📊 우리 반 하루 예상 총 딜량: <span style="font-size:1.5rem; color:#e74c3c;">계산 중...</span>
+            </div>
+
+            <div class="box-panel" style="background:#fff3cd; padding:15px; border-radius:10px; border:1px solid #ffeeba; margin-bottom:15px; text-align:center;">
+                <div style="font-weight:bold; margin-bottom:10px; color:#d35400; font-size:1.1rem;">🌅 아침 일과: 공격권 배급</div>
+                <button onclick="manualDailyCharge()" style="background:#e67e22; color:white; font-size:1.2rem; font-weight:bold; padding:15px; width:100%; border:none; border-radius:12px; cursor:pointer; box-shadow: 0 4px 0 #d35400; margin-bottom:10px;">
+                    ⚡ 전원 공격권 5회 지급
+                </button>
+                <div style="font-size:0.85rem; color:#666;">
+                    마지막 지급 일시: <span id="last-charge-time" style="font-weight:bold; color:#e74c3c;">기록 없음</span>
+                </div>
+            </div>
+
+            <div class="box-panel" style="background:#f9f9f9; border:1px solid #eee; padding:15px; border-radius:10px;">
+                <div style="font-weight:bold; margin-bottom:10px;">⚙️ 학급 시스템 및 보스 관리</div>
+                <button onclick="toggleBossSettings()" class="btn-sub" style="width:100%; background:#2c3e50; color:white; margin-bottom:15px;">🛠️ 보스 상세 설정 열기 / 닫기</button>
+                
+                <div id="boss-settings-panel" style="display:none;">
+                    <div class="input-group"><label>보스 이름</label><input type="text" id="edit-boss-name" placeholder="예: 거대 슬라임"></div>
+                    <div class="input-group"><label>📢 공지사항 (토벌전 상단 표시)</label><input type="text" id="edit-boss-notice" placeholder="예: 오늘 점심시간 전까지 토벌 시 숙제 면제!"></div>
+                    <div class="input-group"><label>이미지 URL</label><input type="text" id="edit-boss-img" placeholder="이미지 주소 복사 붙여넣기"></div>
+                    <div class="input-group"><label>🎁 클리어 보상 문구</label><input type="text" id="edit-boss-reward" placeholder="예: 오늘 수학 숙제 전원 면제!"></div>
+                    <div style="display:flex; gap:10px;">
+                        <div class="input-group" style="flex:1;"><label>최대 체력</label><input type="number" id="edit-boss-maxhp"></div>
+                        <div class="input-group" style="flex:1;"><label style="color:#e74c3c;">현재 체력</label><input type="number" id="edit-boss-hp"></div>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button onclick="saveBossSettings()" class="btn-main" style="flex:1;">설정 저장</button>
+                        <button onclick="summonNewBoss()" class="btn-danger" style="flex:1;">🌟 새 보스 소환 (랭킹 정산)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="boss-panel" style="text-align:center; margin-top:15px;">
+                <div style="color:#2c3e50; margin-bottom:5px; font-size:1.2rem; font-weight:bold;" id="teacher-boss-name-disp">마왕</div>
+                <div id="teacher-boss-hp" style="font-size:2.5rem; font-weight:bold; margin-bottom:15px; color:#ff7675;"></div>
+                <img id="teacher-boss-img" src="" style="width:150px; height:150px; object-fit:contain; margin:0 auto; display:none; background:white; border-radius:10px;">
+            </div>
+        </div>
+
+        <div id="master-content-guardian" style="display:none;">
+            <div class="box-panel" style="background:#e8f8f5; border:1px solid #1abc9c; padding:15px; border-radius:10px; text-align:left;">
+                <div style="font-weight:bold; color:#16a085; margin-bottom:15px;">🌟 수호수 방 꾸미기 및 아이템 설정</div>
+                
+                <div class="input-group"><label>시즌/타이틀 메시지</label><input type="text" id="edit-guard-title" placeholder="예: [시즌1] 빈이의 탄생!"></div>
+                
+                <div style="display:flex; gap:10px;">
+                    <div class="input-group" style="flex:1;"><label>목표 쓰다듬기(부화/버프)</label><input type="number" id="edit-guard-stroke-goal" placeholder="예: 100"></div>
+                    <div class="input-group" style="flex:1;"><label>목표 소울(밥/버프)</label><input type="number" id="edit-guard-feed-goal" placeholder="예: 1000"></div>
+                </div>
+                
+                <label style="color:#2c3e50;">🖼️ 진화 단계별 기본 이미지 URL</label>
+                <div class="input-group" style="margin-top:5px;"><label style="font-weight:normal; font-size:0.75rem;">1단계: 알 이미지</label><input type="text" id="edit-guard-img-egg"></div>
+                <div class="input-group"><label style="font-weight:normal; font-size:0.75rem;">2단계: 부화 완료 (펫 원본)</label><input type="text" id="edit-guard-img-pet"></div>
+
+                <div style="border-top:1px dashed #1abc9c; margin-top:20px; padding-top:15px;">
+                    <label style="color:#2c3e50; font-size:1rem;">🎁 방 꾸미기 선물함 (펀딩 달성 시 배경/가구 배치)</label>
+                    <div style="font-size:0.75rem; color:#666; margin-bottom:10px;">펫 이미지의 '뒤쪽'에 깔리게 될 배경 레이어입니다. 빈칸이면 나타나지 않습니다.</div>
+                    
+                    <div style="background:white; padding:10px; border-radius:5px; margin-bottom:10px;">
+                        <div style="display:flex; gap:5px; margin-bottom:5px;">
+                            <input type="text" id="edit-item-0-name" placeholder="가구1 (예: 포근한 쿠션)" style="flex:2; margin:0; padding:8px;">
+                            <input type="number" id="edit-item-0-goal" placeholder="목표 소울" style="flex:1; margin:0; padding:8px;">
+                        </div>
+                        <input type="text" id="edit-item-0-img" placeholder="투명 배경 PNG URL" style="margin:0; padding:8px;">
+                    </div>
+                    <div style="background:white; padding:10px; border-radius:5px; margin-bottom:10px;">
+                        <div style="display:flex; gap:5px; margin-bottom:5px;">
+                            <input type="text" id="edit-item-1-name" placeholder="가구2 (예: 멋진 벽지)" style="flex:2; margin:0; padding:8px;">
+                            <input type="number" id="edit-item-1-goal" placeholder="목표 소울" style="flex:1; margin:0; padding:8px;">
+                        </div>
+                        <input type="text" id="edit-item-1-img" placeholder="투명 배경 PNG URL" style="margin:0; padding:8px;">
+                    </div>
+                    <div style="background:white; padding:10px; border-radius:5px; margin-bottom:10px;">
+                        <div style="display:flex; gap:5px; margin-bottom:5px;">
+                            <input type="text" id="edit-item-2-name" placeholder="가구3 (예: 장난감 상자)" style="flex:2; margin:0; padding:8px;">
+                            <input type="number" id="edit-item-2-goal" placeholder="목표 소울" style="flex:1; margin:0; padding:8px;">
+                        </div>
+                        <input type="text" id="edit-item-2-img" placeholder="투명 배경 PNG URL" style="margin:0; padding:8px;">
+                    </div>
+                </div>
+                
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <button onclick="saveGuardianSettings()" class="btn-main" style="flex:2; background:#1abc9c; color:white;">설정 저장</button>
+                    <button onclick="resetGuardianSeason()" class="btn-danger" style="flex:1;">초기화(새 시즌)</button>
+                </div>
+            </div>
+
+            <div style="margin-top:15px; background:#fffdf2; border:1px solid #f1c40f; padding:15px; border-radius:10px;">
+                <div style="font-weight:bold; color:#d35400; margin-bottom:10px;">📊 현재 펀딩 진행 현황 요약</div>
+                <div id="admin-funding-status" style="font-size:0.85rem; color:#333;"></div>
+            </div>
+        </div>
+
+        <div id="master-content-student" style="display:none;">
+            <div class="box-panel" style="margin-bottom:15px; background:#e8f4f8; border-color:#3498db; padding:15px 10px;">
+                <div style="font-weight:bold; margin-bottom:10px; color:#2980b9;">✅ 체크된 학생 소울 & 공격권 지급</div>
+                
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-bottom:15px;">
+                    <button onclick="giveQuickSoul('attendance')" class="btn-main" style="margin:0; font-size:0.75rem; background:#2ecc71; color:white;">🌱 출석체크(+100)</button>
+                    <button onclick="giveQuickSoul('morning')" class="btn-main" style="margin:0; font-size:0.75rem; background:#3498db; color:white;">☀️ 아침활동(+100)</button>
+                    <button onclick="giveQuickSoul('lunch')" class="btn-main" style="margin:0; font-size:0.75rem; background:#f1c40f; color:black;">🍚 급식통과(+100)</button>
+                    <button onclick="giveQuickSoul('lucky')" class="btn-main" style="margin:0; font-size:0.75rem; background:#9b59b6; color:white;">🎲 럭키박스(랜덤)</button>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <input type="text" id="bulk-custom-reason" placeholder="지급 사유 입력 (예: 발표왕, 청소도우미)" style="font-size:0.9rem; padding:10px;">
+                    <div style="display:flex; gap:5px;">
+                        <input type="number" id="bulk-custom-amount" placeholder="✨ 소울" style="width:100px; padding:10px; margin:0;">
+                        <button onclick="giveBulkSoulCustom()" class="btn-main" style="flex:1; margin:0; padding:10px;">소울 지급/차감 적용</button>
+                    </div>
+                    <div style="display:flex; gap:5px; margin-top:5px;">
+                        <input type="number" id="bulk-custom-attack" placeholder="⚔️ 공격권" style="width:100px; padding:10px; margin:0; border: 1px solid #e74c3c;">
+                        <button onclick="giveBulkAttackCustom()" class="btn-danger" style="flex:1; margin:0; padding:10px; background:#c0392b;">공격권 지급/차감 적용</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:20px;"><input type="checkbox" id="check-all" onclick="toggleAllCheckboxes(this)"></th>
+                            <th>캐릭터(ID/PW)</th>
+                            <th>상태(Lv/Sk/✨/⚔️)</th> <th>계정 관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-list-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="master-content-log" style="display:none;">
+            <div style="display:flex; gap:5px; margin-bottom:10px; overflow-x:auto; white-space:nowrap; padding-bottom:5px;">
+                <button onclick="filterLogs('all')" class="btn-sub" id="btn-filter-all" style="background:#2c3e50; color:white; font-weight:bold;">전체 로그</button>
+                <button onclick="filterLogs('soul')" class="btn-sub" id="btn-filter-soul">✨ 소울 내역</button>
+                <button onclick="filterLogs('attack')" class="btn-sub" id="btn-filter-attack">⚔️ 공격권 내역</button>
+                <button onclick="filterLogs('funding')" class="btn-sub" id="btn-filter-funding">🎁 펀딩 참여</button>
+            </div>
+
+            <div class="box-panel" style="background:white; text-align:left; padding:15px; max-height: 500px; overflow-y: auto; border:1px solid #ddd; border-radius:10px;">
+                <div style="font-weight:bold; color:#2c3e50; margin-bottom:15px; border-bottom:2px solid #eee; padding-bottom:5px;">
+                    📝 최근 기록
+                </div>
+                <div id="teacher-log-list" style="font-size:0.85rem;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-student" class="view">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div style="display:flex; flex-direction:column; text-align:left;">
+                <div id="my-equipped-title-disp" class="title-badge" style="display:none;"></div>
+                <h3 style="margin:0;">👶 <span id="my-name">용사</span></h3>
+            </div>
+            <button onclick="logout()" class="btn-sub" style="margin:0;">로그아웃</button>
+        </div>
+        
+        <button onclick="openTitleBook()" style="background:#f39c12; color:white; font-size:1rem; box-shadow: 0 4px 0 #d35400; margin-bottom:15px;">
+            📜 나의 칭호 도감 보기
+        </button>
+
+        <button style="background:#2ecc71; color:white; font-size:1.2rem; padding:15px; box-shadow: 0 4px 0 #27ae60; margin-bottom:15px; border-radius:15px; width:100%; border:none; font-weight:bold; cursor:pointer;" onclick="switchView('view-guardian')">
+            🐾 수호수 빈이의 방 입장
+        </button>
+
+        <div class="box-panel" style="padding-bottom:10px; background:white; border-radius:10px; text-align:center; padding:15px; margin-bottom:10px;">
+            <img id="my-profile-img" src="https://via.placeholder.com/220?text=NO+IMG" style="width:220px; height:220px; border-radius:20px; object-fit:cover; margin:0 auto 10px auto; display:block; border:4px solid #FFD1DC;">
+            <div style="display:flex; gap:5px; margin-top:10px;">
+                <input type="text" id="profile-img-url" placeholder="새로운 그림 URL" style="font-size:0.75rem; padding:8px; margin:0;">
+                <button onclick="changeProfileImage()" style="padding:0 10px; margin:0; font-size:0.75rem; width:100px;" class="btn-main">변경(500✨)</button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:10px;">
+            <div style="background:#f9f9f9; padding:10px; border-radius:10px; flex:1; text-align:center;">
+                <div style="font-size:0.8rem; font-weight:bold; color:#666;">보유 소울</div>
+                <div class="soul-highlight"><span id="my-soul">0</span> ✨</div>
+            </div>
+            <div style="background:#f9f9f9; padding:10px; border-radius:10px; flex:1; text-align:center;">
+                <div style="font-size:0.8rem; font-weight:bold; color:#666;">예상 데미지</div>
+                <div class="stat-highlight" id="my-expected-dmg">0 ~ 0</div>
+            </div>
+        </div>
+
+        <div style="background:#e8f4f8; padding:15px; border-radius:10px; margin-bottom:10px;">
+            <div style="font-weight:bold; margin-bottom:10px; color:#2980b9;">🚀 나의 성장 (소울 투자)</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; background:white; padding:10px; border-radius:10px; margin-bottom:10px;">
+                <div>
+                    <div style="font-weight:bold; color:#2980b9;">캐릭터 Lv.<span id="my-lv">1</span></div>
+                    <div style="font-size:0.75rem; color:#666;">기본 데미지 증가</div>
+                </div>
+                <button id="btn-char-levelup" onclick="upgradeCharacter()" class="btn-main" style="width:auto; margin:0; padding:8px 15px; font-size:0.9rem; box-shadow: 0 3px 0 #bdc3c7;">
+                    업그레이드<br><span id="cost-char-up" style="font-size:0.75rem;">100✨</span>
+                </button>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; background:white; padding:10px; border-radius:10px;">
+                <div>
+                    <div style="font-weight:bold; color:#c0392b;">스킬 Lv.<span id="my-skill-lv">1</span></div>
+                    <div style="font-size:0.75rem; color:#666;">데미지 배수: <span id="my-skill-multiplier">1.0</span>배</div>
+                </div>
+                <button id="btn-skill-levelup" onclick="upgradeSkill()" class="btn-cost" style="width:auto; margin:0; padding:8px 15px; font-size:0.9rem; box-shadow: 0 3px 0 #d35400;">
+                    한계돌파<br><span id="cost-skill-up" style="font-size:0.75rem;">2000✨</span>
+                </button>
+            </div>
+            <div id="skill-lock-msg" style="font-size:0.75rem; color:#e74c3c; text-align:right; margin-top:5px; height:15px;"></div>
+        </div>
+
+        <div style="background:white; padding:15px; border-radius:10px; margin-bottom:10px; border:1px solid #ddd;">
+            <div style="margin-bottom:15px; border-bottom:1px solid #ddd; padding-bottom:15px;">
+                <label>🏷️ 캐릭터 이름(닉네임)</label>
+                <div style="display:flex; gap:5px; margin-top:5px;">
+                    <input type="text" id="my-nickname-input" placeholder="새 닉네임 (비용: 200✨)" style="margin:0; padding:8px;">
+                    <button onclick="saveNickname()" class="btn-sub" style="width:80px; margin:0; padding:0; font-size:0.8rem;">변경</button>
+                </div>
+            </div>
+            <div>
+                <label>🔥 나만의 필살기: <span id="current-skill-name" style="color:#c0392b; font-weight:bold;">기본 공격</span></label>
+                <div style="display:flex; gap:5px; margin-top:5px;">
+                    <input type="text" id="my-skill-input" placeholder="새 이름 (비용: 200✨)" style="margin:0; padding:8px;">
+                    <button onclick="saveSkillName()" class="btn-sub" style="width:80px; margin:0; padding:0; font-size:0.8rem;">변경</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="background:white; padding:15px; border-radius:10px; margin-bottom:15px; border:1px solid #ddd;">
+            <div style="font-weight:bold; margin-bottom:10px; font-size:1.1rem;">⚔️ 오늘의 공격권: <span id="my-attacks" style="color:#e74c3c;">0</span>회 남음</div>
+            <div style="background:#fdf6f0; border:1px dashed #f39c12; padding:15px; border-radius:10px; text-align:center;">
+                <label style="color:#d35400; font-size:1.1rem;">🌟 영웅의 희생</label>
+                <div style="font-size:0.8rem; color:#666; margin-bottom:10px;">1,000 소울을 소모하여 반 전체에게 1회 공격 버프를 줍니다.<br>(친구들이 넣은 딜은 나의 랭킹에 합산됩니다!)</div>
+                <button onclick="castSacrificeBuff()" class="btn-cost" style="margin:0; font-size:1.1rem; box-shadow: 0 4px 0 #d35400;">1,000✨ 희생하기</button>
+            </div>
+        </div>
+
+        <button style="background:#3498db; color:white; font-size:1.2rem; padding:15px; border-radius:15px; width:100%; border:none; font-weight:bold; cursor:pointer; box-shadow: 0 4px 0 #2980b9;" onclick="switchView('view-raid')">
+            🔥 토벌전 & 랭킹 입장
+        </button>
+    </div>
+
+    <div id="view-guardian" class="view">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h3 style="margin:0; color:#27ae60;">🐾 수호수의 방</h3>
+            <button onclick="switchView('view-student')" class="btn-sub" style="margin:0;">대기실 복귀</button>
+        </div>
+
+        <div id="guard-title-msg" style="background:#e8f8f5; color:#16a085; padding:10px; border-radius:10px; font-weight:bold; margin-bottom:15px; text-align:center;">
+            [시즌1] 모두의 사랑으로 빈이를 깨워주세요!
+        </div>
+
+        <div class="pet-container" id="guard-image-area">
+            <img id="guard-bg-layer-0" class="pet-bg" src="">
+            <img id="guard-bg-layer-1" class="pet-bg" src="">
+            <img id="guard-bg-layer-2" class="pet-bg" src="">
+            
+            <img id="guard-img-base" class="pet-base" src="https://via.placeholder.com/250?text=EGG">
+        </div>
+
+        <div style="text-align:left; margin-bottom:15px;">
+            <div class="progress-box">
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:bold;">
+                    <span id="guard-label-1">🖐️ 부화 쓰다듬기</span>
+                    <span id="guard-text-1" style="color:#3498db;">0 / 100</span>
+                </div>
+                <div class="progress-bar-bg"><div id="guard-bar-1" class="progress-bar-fill fill-stroke"></div></div>
+            </div>
+            
+            <div class="progress-box">
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:bold;">
+                    <span id="guard-label-2">🍖 밥 주기 (포만감 버프)</span>
+                    <span id="guard-text-2" style="color:#e67e22;">0 / 1000 ✨</span>
+                </div>
+                <div class="progress-bar-bg"><div id="guard-bar-2" class="progress-bar-fill fill-feed"></div></div>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:15px;">
+            <button id="btn-guard-stroke" onclick="strokeGuardian(event)" style="background:#3498db; color:white; flex:1; padding:15px; box-shadow: 0 4px 0 #2980b9;">
+                🖐️ 쓰다듬기<br><span style="font-size:0.8rem; font-weight:normal;">(행동권 1 소모)</span>
+            </button>
+            <button id="btn-guard-feed" onclick="feedGuardian(event)" style="background:#e67e22; color:white; flex:1; padding:15px; box-shadow: 0 4px 0 #d35400;" disabled>
+                🍖 밥 주기<br><span style="font-size:0.8rem; font-weight:normal;">(100✨ 기부)</span>
+            </button>
+        </div>
+        
+        <button onclick="openProbModal()" class="btn-sub" style="width:100%; margin-bottom:15px; background:#fff3cd; color:#d35400; border:1px solid #ffeeba;">
+            📊 보상 확률표 보기
+        </button>
+
+        <button onclick="toggleGiftBox()" style="background:#8e44ad; color:white; font-weight:bold; border:none; width:100%; padding:15px; border-radius:10px; box-shadow: 0 4px 0 #732d91; cursor:pointer;">
+            🎁 빈이의 방 꾸미기 선물함 (펀딩 열기)
+        </button>
+        <div id="giftbox-panel">
+            <div id="shop-items-container" style="padding:15px;">
+                <div style="text-align:center; color:#888; font-size:0.9rem;">등록된 가구/배경이 없습니다.</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-raid" class="view">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h3 style="margin:0;">🔥 <span id="raid-boss-name-title" style="color:#e74c3c;">마왕</span> 토벌전</h3>
+            <button onclick="switchView('view-student')" class="btn-sub" style="background:#95a5a6; color:white; margin:0;">대기실 복귀</button>
+        </div>
+        
+        <div id="raid-notice-box" style="background:#e8f4f8; color:#2980b9; padding:12px; border-radius:10px; margin-bottom:15px; font-weight:bold; font-size:0.95rem; text-align:center; border:2px solid #3498db; display:none; animation: fadeIn 0.5s;">
+            📢 <span id="raid-notice-text"></span>
+        </div>
+
+        <div style="background:#fdf6f0; padding:20px; border-radius:10px; text-align:center; margin-bottom:20px;" id="raid-boss-area">
+            <img id="raid-boss-img" src="https://via.placeholder.com/280?text=BOSS" style="width:280px; height:280px; object-fit:contain; margin:0 auto 15px auto; display:block; transition: 0.1s;">
+            <div style="color:#e74c3c; font-size:1.2rem; font-weight:bold;">남은 체력</div>
+            <div id="raid-boss-hp" style="font-size:3rem; font-weight:bold; color:#ff7675; font-family: sans-serif;"></div>
+        </div>
+
+        <div id="attack-buttons-area">
+            <button id="btn-attack-normal" style="background:#e74c3c; color:white; font-weight:bold; border:none; font-size:1.1rem; padding:20px; width:100%; box-shadow: 0 6px 0 #c0392b; border-radius:15px; cursor:pointer;" onclick="attackBoss('normal')">
+                [기본 공격] 작렬! (남은 횟수: 0)
+            </button>
+            <div id="buff-buttons-container"></div>
+        </div>
+
+        <div style="background:white; padding:15px; border-radius:10px; border:1px solid #ddd; margin-top:20px; text-align:left;">
+            <div id="raid-clear-reward-box" style="display:none; background:#ffeaa7; padding:15px; border-radius:10px; margin-bottom:15px; text-align:center; border:2px dashed #fdcb6e; animation: fadeIn 1s;">
+                <div style="font-weight:bold; color:#d35400; margin-bottom:5px;">🎉 토벌 성공 보상! 🎉</div>
+                <div id="raid-clear-reward-text" style="font-size:1.2rem; font-weight:bold; color:#2d3436;">선생님께 보상을 문의하세요!</div>
+            </div>
+
+            <h4 style="margin-top:0; color:#2c3e50;">🏆 명예의 전당 (딜량 랭킹)</h4>
+            <div id="student-rank-blind" style="font-size:0.9rem; color:#666; font-style:italic; padding:10px; background:#eee; border-radius:5px; text-align:center;">
+                현재 집계 중... 📊<br>보스가 쓰러지면 보상과 순위가 공개됩니다!
+            </div>
+            <div id="student-rank-list" style="display:none; background:white; border-radius:5px; padding:10px;"></div>
+        </div>
+    </div>
+
+    <div id="title-book-modal">
+        <div class="title-book-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 style="margin:0;">📜 나의 칭호 도감</h3>
+                <button onclick="closeTitleBook()" class="btn-sub" style="margin:0; background:#e74c3c; color:white;">닫기</button>
+            </div>
+            <div id="title-list-container"></div>
+        </div>
+    </div>
+    
+    <div id="prob-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; padding:20px; box-sizing:border-box;">
+        <div style="background:white; width:100%; max-width:400px; border-radius:20px; padding:20px;" class="prob-table-wrapper">
+            <h3 style="margin-top:0; color:#2c3e50; border-bottom:2px solid #eee; padding-bottom:10px;">🎲 랜덤 보상 확률표</h3>
+            
+            <h4 style="color:#3498db; margin-bottom:5px;">🖐️ 쓰다듬기 (전투 버프)</h4>
+            <table style="width:100%;">
+                <tr style="background:#f9f9f9;"><th>결과</th><th>확률</th></tr>
+                <tr><td>🎁 공격권 1회 전원 지급</td><td>35%</td></tr>
+                <tr><td>⚡ 마왕 체력 10% 감소</td><td>30%</td></tr>
+                <tr><td style="color:#888;">🐶 꼬리 흔들기 (꽝)</td><td style="color:#888;">35%</td></tr>
+            </table>
+
+            <h4 style="color:#e67e22; margin-bottom:5px; margin-top:20px;">🍖 밥 주기 (재화 버프)</h4>
+            <table style="width:100%;">
+                <tr style="background:#f9f9f9;"><th>결과</th><th>확률</th></tr>
+                <tr><td>🌟 전원 100 소울 지급</td><td>45%</td></tr>
+                <tr><td style="color:#e74c3c; font-weight:bold;">💰 전원 학급화폐 100원</td><td style="color:#e74c3c; font-weight:bold;">15%</td></tr>
+                <tr><td style="color:#888;">🐶 낮잠 자기 (꽝)</td><td style="color:#888;">40%</td></tr>
+            </table>
+            
+            <button onclick="closeProbModal()" class="btn-main" style="margin-top:15px; width:100%; background:#e74c3c; color:white; font-size:1.1rem; padding:12px;">닫기</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAMZ1c_fq34NJgLRm78LMFvrPdmD_mclrY",
+        authDomain: "classrpg-76c33.firebaseapp.com",
+        databaseURL: "https://classrpg-76c33-default-rtdb.firebaseio.com",
+        projectId: "classrpg-76c33",
+        messagingSenderId: "48431739692",
+        appId: "1:48431739692:web:418c60f94d5195bb42f289"
+    };
+    if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const MASTER_ID = "kemomo0616";
+    const MASTER_EMAIL = MASTER_ID + "@59.com";
+
+    let authMode = 'login';
+    let myLevel = 1, mySkillLv = 1, mySoul = 0, myAttacks = 0, mySkillName = "기본 공격", myNickname = "";
+    let myUnlockedTitles = [], myEquippedTitle = "";
+    let bossCurrentHp = 100000;
+    let expectedDailyDmg = 50000;
+    let allUsersData = {}; 
+    let currentBossData = {};
+    
+    let guardSettings = {};
+    let guardState = {};
+
+    let globalLogsArr = [];
+    let currentLogFilter = 'all';
+
+    // type 파라미터 추가 ('soul', 'attack', 'funding')
+    function writeLog(targetName, amount, reason = "", type = "soul") {
+        let d = new Date();
+        const month = String(d.getMonth() + 1).padStart(2, '0'); const day = String(d.getDate()).padStart(2, '0');
+        const hour = String(d.getHours()).padStart(2, '0'); const min = String(d.getMinutes()).padStart(2, '0');
+        const timeStr = `${month}/${day} ${hour}:${min}`;
+        db.ref('logs').push({ timestamp: firebase.database.ServerValue.TIMESTAMP, timeStr: timeStr, target: targetName, amount: amount, reason: reason, type: type });
+    }
+
+    const TITLE_DATA = [
+        { id: "t1", name: "첫걸음", hint: "여정의 시작", condition: (d) => true },
+        { id: "t2", name: "초보 용사", hint: "이제 좀 때릴 줄 아는군", condition: (d) => d.lv >= 10 },
+        { id: "t3", name: "불굴의 의지", hint: "끝없는 수련의 증명 (Lv.50)", condition: (d) => d.lv >= 50 },
+        { id: "t4", name: "초월자", hint: "인간의 한계를 넘어선 자 (Lv.100)", condition: (d) => d.lv >= 100 },
+        { id: "t5", name: "한계 돌파", hint: "궁극기를 깨우친 자 (스킬Lv.5)", condition: (d) => (d.skillLv || 1) >= 5 },
+        { id: "t6", name: "성실한 용사", hint: "티끌 모아 태산 (누적 공격 100회)", condition: (d) => (d.stats?.attackCount || 0) >= 100 },
+        { id: "t7", name: "수련 중독자", hint: "칼자루가 닳아 없어질 때까지 (누적 공격 500회)", condition: (d) => (d.stats?.attackCount || 0) >= 500 },
+        { id: "t8", name: "일격필살", hint: "운도 실력이다 (크리티컬 50회)", condition: (d) => (d.stats?.critCount || 0) >= 50 },
+        { id: "t9", name: "최후 일격", hint: "마왕의 숨통을 끊은 자", condition: (d) => (d.stats?.lastHitCount || 0) >= 1 },
+        { id: "t10", name: "마왕의 악몽", hint: "막타의 신 강림 (막타 3회)", condition: (d) => (d.stats?.lastHitCount || 0) >= 3 },
+        { id: "t11", name: "명예의 전당", hint: "상위 5인의 엘리트 용사 (탑5 1회)", condition: (d) => (d.stats?.top5Count || 0) >= 1 },
+        { id: "t12", name: "왕실 근위대", hint: "엘리트의 자리를 지켜낸 자 (탑5 5회)", condition: (d) => (d.stats?.top5Count || 0) >= 5 },
+        { id: "t13", name: "전장의 지배자", hint: "마왕이 가장 두려워한 자 (딜 1등 1회)", condition: (d) => (d.stats?.rank1Count || 0) >= 1 },
+        { id: "t14", name: "무패의 전설", hint: "압도적인 무력을 증명한 자 (딜 1등 3회)", condition: (d) => (d.stats?.rank1Count || 0) >= 3 },
+        { id: "t15", name: "따뜻한 마음", hint: "동료를 위해 희생할 줄 아는 자", condition: (d) => (d.stats?.sacrificeCount || 0) >= 1 },
+        { id: "t16", name: "빛의 성기사", hint: "모두를 구원한 성녀/성기사 (희생 10회)", condition: (d) => (d.stats?.sacrificeCount || 0) >= 10 },
+        { id: "t17", name: "인기 대스타", hint: "동료들의 사랑을 독차지한 자 (남의 버프 30회 사용)", condition: (d) => (d.stats?.buffUsedCount || 0) >= 30 },
+        { id: "t18", name: "거울 공주/왕자", hint: "전장에서도 외모를 포기할 수 없는 자 (프사 5회 변경)", condition: (d) => (d.stats?.profileChangeCount || 0) >= 5 },
+        { id: "t19", name: "작명소 단골", hint: "이름 짓는 데 영혼을 갈아 넣은 자 (기술명 5회 변경)", condition: (d) => (d.stats?.skillNameChangeCount || 0) >= 5 },
+        { id: "t20", name: "지름신 강림", hint: "내일이 없는 것처럼 돈을 쓴 자 (누적 소모 50,000✨)", condition: (d) => (d.stats?.totalSoulSpent || 0) >= 50000 },
+    ];
+
+    function incrementStat(statName, amount = 1) {
+        const uid = auth.currentUser.uid;
+        db.ref(`users/${uid}/stats/${statName}`).transaction(c => (c || 0) + amount);
+    }
+
+    function checkMyAchievements(userData) {
+        const uid = auth.currentUser.uid;
+        let newUnlocks = [];
+        let currentUnlocks = userData.unlockedTitles || ["t1"];
+
+        TITLE_DATA.forEach(t => {
+            if (!currentUnlocks.includes(t.id) && t.condition(userData)) {
+                currentUnlocks.push(t.id);
+                newUnlocks.push(t.name);
+            }
+        });
+
+        if (newUnlocks.length > 0) {
+            db.ref(`users/${uid}/unlockedTitles`).set(currentUnlocks);
+            alert(`🎉 업적 달성! 새로운 칭호 획득: [${newUnlocks.join(', ')}]\n도감을 확인하세요!`);
+        }
+    }
+
+    function getCharLvUpCost(lv) { return Math.round((100 * Math.pow(1.022, lv - 1)) / 10) * 10; }
+    function getSkillLvUpCost(sLv) { return (sLv + 1) * 1000; }
+    function getSkillMultiplier(sLv) { return 1.0 + (sLv - 1) * 0.5; }
+    function getBaseDamage(cLv, sLv) { return cLv * 10 * getSkillMultiplier(sLv); }
+    
+    function rollAttack(cLv, sLv) {
+        const base = getBaseDamage(cLv, sLv);
+        const variance = 0.8 + (Math.random() * 0.4); 
+        let finalDmg = Math.round(base * variance);
+        const isCrit = Math.random() < 0.2; 
+        if (isCrit) finalDmg *= 2; 
+        return { damage: finalDmg, isCrit: isCrit };
+    }
+
+    function showEmojiEffect(event, emojiArray) {
+        const startX = event ? event.clientX : window.innerWidth / 2;
+        const startY = event ? event.clientY : window.innerHeight / 2;
+        const numEmojis = Math.floor(Math.random() * 2) + 3;
+
+        for (let i = 0; i < numEmojis; i++) {
+            setTimeout(() => {
+                const el = document.createElement('div');
+                el.innerHTML = emojiArray[Math.floor(Math.random() * emojiArray.length)]; 
+                el.className = 'floating-emoji';
+                const offsetX = (Math.random() - 0.5) * 80;
+                const offsetY = (Math.random() - 0.5) * 80;
+                el.style.left = `${startX + offsetX}px`;
+                el.style.top = `${startY + offsetY}px`;
+                el.style.animationDuration = `${0.8 + Math.random() * 0.5}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 1500);
+            }, i * 150);
+        }
+    }
+
+    function switchView(id) { 
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); 
+        document.getElementById(id).classList.add('active'); 
+    }
+    
+    function switchMasterTab(tabName) {
+        document.querySelectorAll('#view-teacher .tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('tab-master-' + tabName).classList.add('active');
+        document.getElementById('master-content-boss').style.display = 'none';
+        document.getElementById('master-content-guardian').style.display = 'none';
+        document.getElementById('master-content-student').style.display = 'none';
+        document.getElementById('master-content-log').style.display = 'none';
+        document.getElementById('master-content-' + tabName).style.display = 'block';
+    }
+
+    function switchAuthMode(mode) {
+        authMode = mode;
+        document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+        document.getElementById('tab-signup').classList.toggle('active', mode === 'signup');
+        document.getElementById('name-group').style.display = (mode === 'signup') ? 'block' : 'none';
+        document.getElementById('nickname-group').style.display = (mode === 'signup') ? 'block' : 'none';
+        document.getElementById('btn-auth-submit').innerText = (mode === 'signup') ? '캐릭터 생성하기' : '접속하기';
+    }
+
+    function handleAuth() {
+        const id = document.getElementById('auth-id').value.trim();
+        const pw = document.getElementById('auth-pw').value.trim();
+        const name = document.getElementById('auth-name').value.trim();
+        const nickname = document.getElementById('auth-nickname').value.trim();
+        const fakeEmail = `${id}@59.com`;
+
+        if (authMode === 'signup') {
+            if(!id || !pw || !name || !nickname) return alert("빈칸을 모두 채워주세요!");
+            auth.createUserWithEmailAndPassword(fakeEmail, pw).then((res) => {
+                db.ref('users/' + res.user.uid).set({
+                    name: name, nickname: nickname, loginID: id, loginPW: pw, lv: 1, skillLv: 1, soul: 0, 
+                    attacks: 0, totalDamage: 0, lastChargeDate: "", skillName: "기본 공격",
+                    unlockedTitles: ["t1"], equippedTitle: "첫걸음", stats: { attackCount:0, critCount:0, totalSoulSpent:0 },
+                    missionCounts: { attendance:0, morning:0, lunch:0 } 
+                }).then(() => {
+                    alert("가입 완료! 다시 로그인해주세요.");
+                    auth.signOut().then(() => location.reload());
+                });
+            }).catch(err => alert("가입 에러: " + err.message));
+        } else {
+            if(!id || !pw) return alert("아이디와 비밀번호를 입력하세요!");
+            auth.signInWithEmailAndPassword(fakeEmail, pw).catch(err => alert("로그인 실패!"));
+        }
+    }
+
+    auth.onAuthStateChanged((user) => {
+        if (user) {
+            if (user.email === MASTER_EMAIL) {
+                switchView('view-teacher');
+                listenTeacherData();
+            } else {
+                switchView('view-student');
+                initStudentMode(user.uid);
+            }
+            listenBossData();
+            listenRankData();
+            listenGuardianData();
+        } else { switchView('view-auth'); }
+    });
+
+    function listenTeacherData() {
+        db.ref('users').on('value', snap => {
+            allUsersData = snap.val() || {};
+            expectedDailyDmg = 0;
+            snap.forEach(child => {
+                let u = child.val();
+                if (u.loginID !== MASTER_ID && !u.deleteTimestamp) {
+                    expectedDailyDmg += Math.round((u.lv||1) * 10 * (1 + ((u.skillLv||1) - 1)*0.5) * 1.2 * 5);
+                }
+            });
+            document.getElementById('teacher-expected-damage').innerHTML = `📊 우리 반 하루 예상 총 딜량: <span style="font-size:1.5rem; color:#e74c3c;">약 ${expectedDailyDmg.toLocaleString()}</span>`;
+            renderStudentList();
+            updateRankings();
+        });
+        
+        db.ref('adminSettings/lastChargeTime').on('value', snap => {
+            const el = document.getElementById('last-charge-time');
+            if (el) el.innerText = snap.val() || "기록 없음";
+        });
+        listenLogs();
+    }
+
+    // 필터 변경 기능
+    function filterLogs(type) {
+        currentLogFilter = type;
+        
+        // 버튼 UI 갱신
+        document.querySelectorAll('#master-content-log .btn-sub').forEach(btn => {
+            btn.style.background = '#f0f0f0';
+            btn.style.color = '#666';
+        });
+        const activeBtn = document.getElementById(`btn-filter-${type}`);
+        if(activeBtn) {
+            activeBtn.style.background = '#2c3e50';
+            activeBtn.style.color = 'white';
+        }
+        renderLogs();
+    }
+
+    function listenLogs() {
+        db.ref('logs').orderByChild('timestamp').limitToLast(300).on('value', snap => {
+            globalLogsArr = [];
+            snap.forEach(child => { globalLogsArr.push(child.val()); });
+            globalLogsArr.reverse(); 
+            renderLogs();
+        });
+    }
+
+    function renderLogs() {
+        const logContainer = document.getElementById('teacher-log-list');
+        if(!logContainer) return;
+        logContainer.innerHTML = '';
+        
+        let filteredLogs = globalLogsArr;
+        if (currentLogFilter !== 'all') {
+            filteredLogs = globalLogsArr.filter(log => {
+                let logType = log.type || 'soul'; // 구버전 로그 호환
+                if(!log.type && log.reason && log.reason.includes('공격권')) logType = 'attack';
+                return logType === currentLogFilter;
+            });
+        }
+
+        if(filteredLogs.length === 0) { logContainer.innerHTML = '<div style="text-align:center; color:#999; padding:20px;">기록된 로그가 없습니다.</div>'; return; }
+        
+        filteredLogs.forEach(log => {
+            let logType = log.type || 'soul';
+            if(!log.type && log.reason && log.reason.includes('공격권')) logType = 'attack';
+
+            let unit = '✨';
+            if(logType === 'attack') unit = '회';
+            else if(logType === 'funding') unit = '✨ (기부)';
+
+            const color = log.amount >= 0 ? '#2980b9' : '#e74c3c';
+            const sign = log.amount > 0 ? '+' : '';
+            const reasonText = log.reason ? `<br><span style="color:#666; font-size:0.75rem;">사유: ${log.reason}</span>` : '';
+            
+            logContainer.innerHTML += `
+                <div style="display:flex; flex-direction:column; border-bottom:1px solid #eee; padding:10px 0; font-size:0.85rem;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <span style="color:#888;">${log.timeStr}</span>
+                        <span style="font-weight:bold; color:#2c3e50;">${log.target}</span>
+                        <span style="color:${color}; font-weight:bold;">${sign}${log.amount.toLocaleString()}${unit}</span>
+                    </div>
+                    ${reasonText}
+                </div>
+            `;
+        });
+    }
+
+    function manualDailyCharge() {
+        if(!confirm("🌅 아침 일일 충전!\n전체 학생에게 공격권 5회를 지급하시겠습니까? (최대 10회 누적 제한 적용)")) return;
+        let d = new Date();
+        const timeStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        
+        db.ref('users').once('value').then(snap => {
+            let updates = {};
+            snap.forEach(child => {
+                if (child.val().loginID !== MASTER_ID) {
+                    let currentAttacks = child.val().attacks || 0;
+                    updates[child.key + '/attacks'] = Math.min(currentAttacks + 5, 10);
+                }
+            });
+            return db.ref('users').update(updates);
+        }).then(() => {
+            db.ref('adminSettings/lastChargeTime').set(timeStr);
+            writeLog("시스템", 5, "아침 공격권 일괄 배급", "attack");
+            alert("전체 학생 5회 지급이 완료되었습니다!");
+        });
+    }
+
+    function giveQuickSoul(type) {
+        const checkboxes = document.querySelectorAll('.student-checkbox:checked');
+        if(checkboxes.length === 0) return alert("체크된 학생이 없습니다!");
+
+        let amount = 100;
+        let reason = "";
+        let bonusAmount = 0;
+
+        if (type === 'attendance') { reason = "🌱 일일 출석 보상"; bonusAmount = 200; }
+        else if (type === 'morning') { reason = "☀️ 아침 활동 통과"; bonusAmount = 300; }
+        else if (type === 'lunch') { reason = "🍚 급식 미션 클리어"; bonusAmount = 500; }
+        else if (type === 'lucky') {
+            if(!confirm(`선택한 ${checkboxes.length}명에게 랜덤 소울(50~300)을 쏩니다. 진행할까요?`)) return;
+        }
+
+        if(type !== 'lucky' && !confirm(`선택한 ${checkboxes.length}명에게 [${reason}] 소울을 지급할까요?\n(5회 누적 시 보너스 자동 지급)`)) return;
+
+        let updates = {};
+
+        checkboxes.forEach(cb => {
+            const uid = cb.value;
+            const u = allUsersData[uid];
+            if(!u) return;
+
+            let currentAmount = amount;
+            let currentReason = reason;
+
+            if (type === 'lucky') {
+                currentAmount = Math.floor(Math.random() * (300 - 50 + 1)) + 50;
+                currentReason = "🎲 오늘의 럭키 박스 당첨!";
+            } else {
+                let currentCount = (u.missionCounts ? (u.missionCounts[type] || 0) : 0) + 1;
+                updates[`users/${uid}/missionCounts/${type}`] = currentCount;
+
+                if (currentCount % 5 === 0) {
+                    currentAmount += bonusAmount;
+                    currentReason += ` (🔥 ${currentCount}회 누적 보너스!)`;
+                }
+            }
+
+            const newNoteKey = db.ref(`users/${uid}/notifications`).push().key;
+            updates[`users/${uid}/notifications/${newNoteKey}`] = {
+                reason: currentReason,
+                amount: currentAmount,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            };
+
+            updates[`users/${uid}/soul`] = (u.soul || 0) + currentAmount;
+
+            writeLog(u.nickname || u.name, currentAmount, currentReason, "soul");
+        });
+
+        db.ref().update(updates).then(() => {
+            alert("일괄 지급 완료 및 알림이 전송되었습니다!");
+            document.getElementById('check-all').checked = false;
+            checkboxes.forEach(c => c.checked = false);
+        }).catch(err => alert("오류 발생: " + err.message));
+    }
+
+    function giveBulkSoulCustom() {
+        const amountStr = document.getElementById('bulk-custom-amount').value;
+        const reasonStr = document.getElementById('bulk-custom-reason').value.trim();
+        const amount = parseInt(amountStr);
+        if(isNaN(amount)) return alert("정확한 숫자를 입력해주세요.");
+
+        const checkboxes = document.querySelectorAll('.student-checkbox:checked');
+        if(checkboxes.length === 0) return alert("체크된 학생이 한 명도 없습니다!");
+        
+        const finalReason = reasonStr || (amount > 0 ? "선생님의 특별 선물" : "관리자에 의한 차감");
+        
+        if(!confirm(`선택한 ${checkboxes.length}명에게 각각 ${amount}✨ 소울을 적용하시겠습니까?\n사유: ${finalReason}`)) return;
+
+        let updates = {};
+
+        checkboxes.forEach(cb => {
+            const uid = cb.value;
+            const u = allUsersData[uid];
+            if(!u) return;
+
+            if(amount > 0) {
+                const newNoteKey = db.ref(`users/${uid}/notifications`).push().key;
+                updates[`users/${uid}/notifications/${newNoteKey}`] = {
+                    reason: finalReason,
+                    amount: amount,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                };
+            }
+            updates[`users/${uid}/soul`] = Math.max((u.soul || 0) + amount, 0);
+            writeLog(u.nickname || u.name, amount, finalReason, "soul");
+        });
+
+        db.ref().update(updates).then(() => {
+            alert("처리가 완료되었습니다!");
+            document.getElementById('bulk-custom-amount').value = '';
+            document.getElementById('bulk-custom-reason').value = '';
+            document.getElementById('check-all').checked = false;
+            checkboxes.forEach(c => c.checked = false);
+        }).catch(err => alert("오류 발생: " + err.message));
+    }
+    
+    function giveBulkAttackCustom() {
+        const amountStr = document.getElementById('bulk-custom-attack').value;
+        const amount = parseInt(amountStr);
+        if(isNaN(amount)) return alert("정확한 공격권 숫자를 입력해주세요.");
+
+        const checkboxes = document.querySelectorAll('.student-checkbox:checked');
+        if(checkboxes.length === 0) return alert("체크된 학생이 한 명도 없습니다!");
+        
+        if(!confirm(`선택한 ${checkboxes.length}명에게 각각 공격권 ${amount}회를 적용하시겠습니까?`)) return;
+
+        let updates = {};
+
+        checkboxes.forEach(cb => {
+            const uid = cb.value;
+            const u = allUsersData[uid];
+            if(!u) return;
+
+            updates[`users/${uid}/attacks`] = Math.max((u.attacks || 0) + amount, 0);
+            
+            if(amount > 0) {
+                const newNoteKey = db.ref(`users/${uid}/notifications`).push().key;
+                updates[`users/${uid}/notifications/${newNoteKey}`] = {
+                    reason: `선생님의 특별 공격권 선물! (⚔️ ${amount}회)`,
+                    amount: 0, 
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                };
+            }
+            
+            let sign = amount > 0 ? '+' : '';
+            writeLog(u.nickname || u.name, amount, `선생님의 공격권 개별 지급/차감`, "attack");
+        });
+
+        db.ref().update(updates).then(() => {
+            alert("공격권 처리가 완료되었습니다!");
+            document.getElementById('bulk-custom-attack').value = '';
+            document.getElementById('check-all').checked = false;
+            checkboxes.forEach(c => c.checked = false);
+        }).catch(err => alert("오류 발생: " + err.message));
+    }
+
+    function toggleAllCheckboxes(source) {
+        const checkboxes = document.querySelectorAll('.student-checkbox:not(:disabled)');
+        checkboxes.forEach(cb => cb.checked = source.checked);
+    }
+
+    function renderStudentList() {
+        const checkedUids = Array.from(document.querySelectorAll('.student-checkbox:checked')).map(cb => cb.value);
+
+        const tbody = document.getElementById('student-list-body');
+        tbody.innerHTML = '';
+        let students = [];
+        for(let uid in allUsersData) {
+            const u = allUsersData[uid];
+            if(u.loginID === MASTER_ID) continue;
+            students.push({ uid: uid, ...u });
+        }
+        students.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+        students.forEach(u => {
+            const uid = u.uid;
+            const dispName = u.nickname ? `<span style="font-size:1rem; font-weight:bold;">${u.nickname}</span> <span style="font-size:0.75rem; color:#2980b9;">(${u.name})</span>` : `<b style="font-size:1rem;">${u.name}</b>`;
+            const pwDisp = u.loginPW ? `<span style="color:#e74c3c; font-weight:bold;">${u.loginPW}</span>` : `<span style="color:#ccc;">비밀</span>`;
+
+            let accountActionHtml = `<button onclick="requestDelete('${uid}', '${u.name}')" class="btn-danger" style="padding:4px; font-size:0.7rem; background:#c0392b;">계정 삭제</button>`;
+
+            const isChecked = checkedUids.includes(uid) ? "checked" : "";
+
+            tbody.innerHTML += `
+                <tr>
+                    <td><input type="checkbox" class="student-checkbox" value="${uid}" ${isChecked}></td>
+                    <td style="text-align:left;">${dispName}<br><span style="font-size:0.65rem; color:#888;">ID: ${u.loginID} | PW: ${pwDisp}</span></td>
+                    <td>Lv.${u.lv} / Sk.${u.skillLv||1}<br>
+                        <span style="color:#e67e22; font-weight:bold;">${(u.soul||0).toLocaleString()}✨</span> | 
+                        <span style="color:#e74c3c; font-weight:bold;">⚔️ ${(u.attacks||0)}회</span>
+                    </td>
+                    <td style="vertical-align:middle;">${accountActionHtml}</td>
+                </tr>`;
+        });
+    }
+
+    function toggleBossSettings() {
+        const panel = document.getElementById('boss-settings-panel');
+        panel.style.display = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
+    }
+
+    function listenBossData() {
+        db.ref('boss').on('value', snap => {
+            if(!snap.exists()) {
+                db.ref('boss').set({ name: "마왕", maxHp: 1000000, hp: 1000000, img: "", reward: "보상 미설정", notice: "" });
+                return;
+            }
+            currentBossData = snap.val();
+            bossCurrentHp = currentBossData.hp || 0;
+            
+            const bName = currentBossData.name || "마왕";
+            document.getElementById('teacher-boss-name-disp').innerText = bName;
+            document.getElementById('raid-boss-name-title').innerText = bName;
+            document.getElementById('teacher-boss-hp').innerText = bossCurrentHp.toLocaleString() + " / " + (currentBossData.maxHp || 0).toLocaleString();
+            document.getElementById('raid-boss-hp').innerText = bossCurrentHp.toLocaleString();
+            
+            if(currentBossData.img) {
+                document.getElementById('teacher-boss-img').src = currentBossData.img;
+                document.getElementById('teacher-boss-img').style.display = 'block';
+                document.getElementById('raid-boss-img').src = currentBossData.img;
+            }
+            
+            document.getElementById('edit-boss-name').value = bName;
+            document.getElementById('edit-boss-img').value = currentBossData.img || "";
+            document.getElementById('edit-boss-reward').value = currentBossData.reward || "";
+            document.getElementById('raid-clear-reward-text').innerText = currentBossData.reward || "선생님께 보상을 문의하세요!";
+            document.getElementById('edit-boss-maxhp').value = currentBossData.maxHp || 1000000;
+            document.getElementById('edit-boss-hp').value = bossCurrentHp;
+
+            const noticeMsg = currentBossData.notice || "";
+            document.getElementById('edit-boss-notice').value = noticeMsg;
+            const noticeBox = document.getElementById('raid-notice-box');
+            if(noticeMsg) { document.getElementById('raid-notice-text').innerText = noticeMsg; noticeBox.style.display = 'block'; } 
+            else { noticeBox.style.display = 'none'; }
+
+            updateBlindRanking(); 
+        });
+    }
+    
+    function saveBossSettings() {
+        const newName = document.getElementById('edit-boss-name').value.trim() || document.getElementById('teacher-boss-name-disp').innerText;
+        const newImg = document.getElementById('edit-boss-img').value.trim();
+        const newReward = document.getElementById('edit-boss-reward').value.trim();
+        const newMaxHp = parseInt(document.getElementById('edit-boss-maxhp').value) || (currentBossData.maxHp || 1000000);
+        const newHp = parseInt(document.getElementById('edit-boss-hp').value);
+        const newNotice = document.getElementById('edit-boss-notice').value.trim(); 
+
+        if(isNaN(newHp)) return alert("체력을 올바르게 입력해주세요.");
+        if(newHp !== bossCurrentHp) { if(!confirm("⚠️ 경고!\n현재 체력을 강제로 수정하시겠습니까?")) return; }
+
+        db.ref('boss').update({ name: newName, img: newImg, reward: newReward, maxHp: newMaxHp, hp: newHp, notice: newNotice }).then(() => {
+            alert("보스 설정이 저장되었습니다.");
+        });
+    }
+
+    function summonNewBoss() {
+        if(!confirm("🚨 새로운 보스를 소환하시겠습니까?\n이전 보스의 랭킹이 기록(정산)되고 딜 미터기가 0으로 리셋됩니다!")) return;
+
+        const newName = document.getElementById('edit-boss-name').value.trim() || "새로운 마왕";
+        const newImg = document.getElementById('edit-boss-img').value.trim();
+        const newReward = document.getElementById('edit-boss-reward').value.trim() || "새로운 보상 미정";
+        const newMaxHp = parseInt(document.getElementById('edit-boss-maxhp').value) || 1000000;
+        const newNotice = document.getElementById('edit-boss-notice').value.trim();
+
+        db.ref('users').once('value').then(snap => {
+            let usersArr = [];
+            snap.forEach(child => {
+                let u = child.val();
+                if (u.loginID !== MASTER_ID) { usersArr.push({ key: child.key, dmg: u.totalDamage || 0, stats: u.stats || {} }); }
+            });
+            usersArr.sort((a, b) => b.dmg - a.dmg);
+            
+            let updates = {};
+            usersArr.forEach((u, index) => {
+                updates[u.key + '/totalDamage'] = 0; 
+                if (u.dmg > 0) {
+                    let rank1 = u.stats.rank1Count || 0;
+                    let top5 = u.stats.top5Count || 0;
+                    if (index === 0) updates[u.key + '/stats/rank1Count'] = rank1 + 1; 
+                    if (index < 5) updates[u.key + '/stats/top5Count'] = top5 + 1;     
+                }
+            });
+
+            db.ref('boss').update({ name: newName, img: newImg, reward: newReward, maxHp: newMaxHp, hp: newMaxHp, notice: newNotice });
+            return db.ref('users').update(updates);
+        }).then(() => {
+            alert("새로운 시즌 시작! 랭킹이 정산되고 보스가 소환되었습니다."); toggleBossSettings();
+        });
+    }
+
+    function listenRankData() {
+        db.ref('users').on('value', snap => {
+            allUsersData = snap.val() || {};
+            updateRankings();
+        });
+    }
+
+    function updateRankings() {
+        let rankArray = [];
+        for (let uid in allUsersData) {
+            if (allUsersData[uid].loginID !== MASTER_ID && !allUsersData[uid].deleteTimestamp) {
+                const displayName = allUsersData[uid].nickname || allUsersData[uid].name;
+                const eqTitle = allUsersData[uid].equippedTitle ? `<span class="title-badge" style="font-size:0.6rem; padding:2px 4px; margin-right:5px;">${allUsersData[uid].equippedTitle}</span>` : "";
+                rankArray.push({ name: eqTitle + displayName, dmg: allUsersData[uid].totalDamage || 0 });
+            }
+        }
+        rankArray.sort((a, b) => b.dmg - a.dmg);
+
+        const teacherList = document.getElementById('teacher-rank-list');
+        if(teacherList) teacherList.innerHTML = rankArray.map((r, i) => `<div class="rank-item"><span>${i+1}위. ${r.name}</span><span>${r.dmg.toLocaleString()} dmg</span></div>`).join('');
+        const studentList = document.getElementById('student-rank-list');
+        if(studentList) studentList.innerHTML = rankArray.slice(0, 5).map((r, i) => `<div class="rank-item"><span>${i+1}위. ${r.name}</span><span>${r.dmg.toLocaleString()} dmg</span></div>`).join('');
+    }
+
+    function updateBlindRanking() {
+        const blindBox = document.getElementById('student-rank-blind');
+        const realList = document.getElementById('student-rank-list');
+        const rewardBox = document.getElementById('raid-clear-reward-box');
+        if (bossCurrentHp <= 0) {
+            blindBox.style.display = 'none'; realList.style.display = 'block'; rewardBox.style.display = 'block'; 
+        } else {
+            blindBox.style.display = 'block'; realList.style.display = 'none'; rewardBox.style.display = 'none'; 
+        }
+    }
+
+    function initStudentMode(uid) {
+        db.ref('users/' + uid).on('value', snap => {
+            const d = snap.val();
+            if(!d) return;
+
+            myLevel = d.lv || 1; mySkillLv = d.skillLv || 1; mySoul = d.soul || 0; myAttacks = d.attacks || 0; myNickname = d.nickname || d.name;
+            myUnlockedTitles = d.unlockedTitles || ["t1"]; myEquippedTitle = d.equippedTitle || ""; mySkillName = d.skillName || "기본 공격";
+
+            checkMyAchievements(d);
+
+            document.getElementById('my-name').innerText = myNickname;
+            const titleDisp = document.getElementById('my-equipped-title-disp');
+            if(myEquippedTitle) { titleDisp.style.display = "inline-block"; titleDisp.innerText = myEquippedTitle; } else { titleDisp.style.display = "none"; }
+            
+            document.getElementById('my-lv').innerText = myLevel;
+            document.getElementById('my-skill-lv').innerText = mySkillLv;
+            document.getElementById('my-soul').innerText = mySoul.toLocaleString();
+            document.getElementById('my-attacks').innerText = myAttacks;
+            
+            const baseDmg = getBaseDamage(myLevel, mySkillLv);
+            document.getElementById('my-expected-dmg').innerText = `${Math.floor(baseDmg*0.8).toLocaleString()} ~ ${Math.ceil(baseDmg*1.2).toLocaleString()}`;
+            if(d.profileImg) document.getElementById('my-profile-img').src = d.profileImg;
+
+            const charCost = Math.round((100 * Math.pow(1.022, myLevel - 1)) / 10) * 10;
+            document.getElementById('cost-char-up').innerText = charCost + "✨";
+            document.getElementById('btn-char-levelup').disabled = mySoul < charCost;
+
+            const skillCost = getSkillLvUpCost(mySkillLv);
+            const reqCharLv = (mySkillLv + 1) * 10;
+            const btnSkill = document.getElementById('btn-skill-levelup');
+            const lockMsg = document.getElementById('skill-lock-msg');
+            document.getElementById('cost-skill-up').innerText = skillCost.toLocaleString() + "✨";
+            if (myLevel < reqCharLv) { btnSkill.disabled = true; lockMsg.innerText = `🔒 봉인 해제: 캐릭터 Lv.${reqCharLv} 필요`; }
+            else if (mySoul < skillCost) { btnSkill.disabled = true; lockMsg.innerText = "소울이 부족합니다."; }
+            else { btnSkill.disabled = false; lockMsg.innerText = "✨ 한계 돌파 가능!"; lockMsg.style.color = "#27ae60"; }
+
+            document.getElementById('btn-attack-normal').innerText = `[${mySkillName}] 작렬! (남은 횟수: ${myAttacks})`;
+
+            const buffContainer = document.getElementById('buff-buttons-container');
+            buffContainer.innerHTML = '';
+            if (d.buffAttacks) {
+                for (let bId in d.buffAttacks) {
+                    const b = d.buffAttacks[bId];
+                    if (b.count > 0) buffContainer.innerHTML += `<button class="btn-buff" onclick="attackBoss('buff', '${bId}', '${b.casterUid}')">🌟 [${b.casterName}]의 버프 공격!</button>`;
+                }
+            }
+
+            if (d.notifications) {
+                const noteKeys = Object.keys(d.notifications);
+                if (noteKeys.length > 0 && document.getElementById('reward-popup').style.display !== 'block') {
+                    const firstId = noteKeys[0];
+                    showRewardPopup(d.notifications[firstId].reason, d.notifications[firstId].amount, firstId);
+                }
+            }
+        });
+    }
+
+    function upgradeCharacter() {
+        const cost = getCharLvUpCost(myLevel);
+        if (mySoul < cost) return;
+        const uid = auth.currentUser.uid;
+        
+        let updates = {};
+        updates[`users/${uid}/soul`] = mySoul - cost;
+        updates[`users/${uid}/lv`] = myLevel + 1;
+        
+        db.ref().update(updates).then(() => {
+            incrementStat('totalSoulSpent', cost);
+        });
+    }
+    
+    function upgradeSkill() {
+        const cost = getSkillLvUpCost(mySkillLv);
+        const req = (mySkillLv + 1) * 10;
+        if (myLevel < req || mySoul < cost) return;
+        const uid = auth.currentUser.uid;
+        
+        let updates = {};
+        updates[`users/${uid}/soul`] = mySoul - cost;
+        updates[`users/${uid}/skillLv`] = mySkillLv + 1;
+        
+        db.ref().update(updates).then(() => {
+            incrementStat('totalSoulSpent', cost);
+        });
+    }
+
+    function changeProfileImage() {
+        const url = document.getElementById('profile-img-url').value.trim();
+        if(!url) return alert("URL을 입력하세요!");
+        const uid = auth.currentUser.uid;
+        db.ref('users/' + uid).once('value', snap => {
+            const d = snap.val();
+            let cost = d.profileImg ? 500 : 0; 
+            if(d.soul < cost) return alert(`소울 부족! (비용: 500✨)`);
+            incrementStat('totalSoulSpent', cost); incrementStat('profileChangeCount', 1);
+            db.ref(`users/${uid}/profileImg`).set(url);
+            if(cost > 0) db.ref(`users/${uid}/soul`).set(d.soul - cost);
+            alert("변경 완료!");
+        });
+    }
+    
+    function saveNickname() {
+        const newNick = document.getElementById('my-nickname-input').value.trim();
+        if(!newNick) return alert("닉네임을 입력하세요!");
+        const uid = auth.currentUser.uid;
+        db.ref('users/' + uid).once('value', snap => {
+            if(snap.val().soul < 200) return alert("소울 부족!");
+            db.ref(`users/${uid}/nickname`).set(newNick); db.ref(`users/${uid}/soul`).transaction(s => s - 200); alert("변경 완료!");
+        });
+    }
+    
+    function saveSkillName() {
+        const newSkill = document.getElementById('my-skill-input').value.trim();
+        if(!newSkill) return alert("스킬 이름을 입력하세요!");
+        const uid = auth.currentUser.uid;
+        db.ref('users/' + uid).once('value', snap => {
+            if(snap.val().soul < 200) return alert("소울 부족!");
+            db.ref(`users/${uid}/skillName`).set(newSkill); db.ref(`users/${uid}/soul`).transaction(s => s - 200); incrementStat('skillNameChangeCount', 1); alert("변경 완료!");
+        });
+    }
+
+    function listenGuardianData() {
+        db.ref('guardian').on('value', snap => {
+            let data = snap.val() || {};
+            guardSettings = data.settings || { hatchGoal: 100, feedGoal: 1000, title: "모두의 사랑으로 빈이를 깨워주세요!", items: [] };
+            guardState = data.state || { currentStrokes: 0, currentFed: 0, itemFunds: {}, stage: 0 };
+            
+            updateGuardianUI();
+            updateMasterGuardianUI();
+        });
+    }
+
+    function toggleGiftBox() {
+        const panel = document.getElementById('giftbox-panel');
+        if (panel.style.maxHeight && panel.style.maxHeight !== '0px') {
+            panel.style.maxHeight = '0px';
+        } else {
+            panel.style.maxHeight = panel.scrollHeight + "px";
+        }
+    }
+
+    function openProbModal() {
+        document.getElementById('prob-modal').style.display = 'flex';
+    }
+    function closeProbModal() {
+        document.getElementById('prob-modal').style.display = 'none';
+    }
+
+    function updateGuardianUI() {
+        document.getElementById('guard-title-msg').innerText = guardSettings.title || "수호수 시즌 진행 중!";
+        
+        let strokeGoal = guardSettings.hatchGoal || 100;
+        let strokeP = Math.min(100, (guardState.currentStrokes / strokeGoal) * 100);
+        document.getElementById('guard-bar-1').style.width = strokeP + '%';
+        document.getElementById('guard-text-1').innerText = `${guardState.currentStrokes} / ${strokeGoal}`;
+        
+        let feedGoal = guardSettings.feedGoal || 1000;
+        let feedP = Math.min(100, (guardState.currentFed / feedGoal) * 100);
+        document.getElementById('guard-bar-2').style.width = feedP + '%';
+        document.getElementById('guard-text-2').innerText = `${guardState.currentFed} / ${feedGoal} ✨`;
+        
+        const baseImg = document.getElementById('guard-img-base');
+        
+        if (guardState.stage >= 1) {
+            baseImg.src = guardSettings.imgPet || "https://via.placeholder.com/250?text=PET+BORN";
+            document.getElementById('guard-label-1').innerText = "🖐️ 전투 쓰다듬기 (버프 획득)"; 
+            document.getElementById('btn-guard-feed').disabled = false;
+        } else {
+            baseImg.src = guardSettings.imgEgg || "https://via.placeholder.com/250?text=EGG";
+            document.getElementById('guard-label-1').innerText = "🖐️ 부화 쓰다듬기";
+            document.getElementById('btn-guard-feed').disabled = true;
+        }
+
+        const shopContainer = document.getElementById('shop-items-container');
+        shopContainer.innerHTML = '';
+        
+        let itemsCount = 0;
+        for(let i=0; i<3; i++) {
+            const layerImg = document.getElementById(`guard-bg-layer-${i}`);
+            layerImg.style.display = 'none'; 
+
+            if (guardSettings.items && guardSettings.items[i] && guardSettings.items[i].name) {
+                itemsCount++;
+                let itm = guardSettings.items[i];
+                let currentFund = (guardState.itemFunds && guardState.itemFunds[i]) ? guardState.itemFunds[i] : 0;
+                let goalFund = itm.goal || 1;
+                let isCompleted = currentFund >= goalFund;
+                let fundP = Math.min(100, (currentFund / goalFund) * 100);
+                
+                let btnHtml = isCompleted 
+                    ? `<button disabled style="background:#2ecc71; color:white; width:80px; padding:5px; font-size:0.8rem; border-radius:8px; border:none;">배치 완료!</button>`
+                    : `<button onclick="fundShopItem(${i}, event)" style="background:#9b59b6; color:white; width:80px; padding:5px; font-size:0.8rem; border-radius:8px; cursor:pointer; border:none;">100✨ 기부</button>`;
+
+                shopContainer.innerHTML += `
+                    <div style="background:white; padding:10px; border-radius:10px; margin-bottom:10px; border:1px solid #d2b4de;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                            <span style="font-weight:bold; color:#8e44ad;">${itm.name}</span>
+                            ${btnHtml}
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#666;">
+                            <span>진행률</span><span>${currentFund} / ${goalFund} ✨</span>
+                        </div>
+                        <div class="progress-bar-bg" style="height:8px;"><div class="progress-bar-fill fill-item" style="width:${fundP}%;"></div></div>
+                    </div>
+                `;
+
+                if (isCompleted && itm.img) {
+                    layerImg.src = itm.img;
+                    layerImg.style.display = 'block';
+                }
+            }
+        }
+        
+        if (itemsCount === 0) {
+            shopContainer.innerHTML = '<div style="text-align:center; color:#888; font-size:0.9rem;">등록된 가구/배경이 없습니다.</div>';
+        }
+
+        const panel = document.getElementById('giftbox-panel');
+        if (panel.style.maxHeight && panel.style.maxHeight !== '0px') {
+            panel.style.maxHeight = panel.scrollHeight + "px";
+        }
+    }
+
+    function updateMasterGuardianUI() {
+        document.getElementById('edit-guard-title').value = guardSettings.title || "";
+        document.getElementById('edit-guard-stroke-goal').value = guardSettings.hatchGoal || 100;
+        document.getElementById('edit-guard-feed-goal').value = guardSettings.feedGoal || 1000;
+        document.getElementById('edit-guard-img-egg').value = guardSettings.imgEgg || "";
+        document.getElementById('edit-guard-img-pet').value = guardSettings.imgPet || "";
+
+        for(let i=0; i<3; i++) {
+            if (guardSettings.items && guardSettings.items[i]) {
+                document.getElementById(`edit-item-${i}-name`).value = guardSettings.items[i].name || "";
+                document.getElementById(`edit-item-${i}-goal`).value = guardSettings.items[i].goal || "";
+                document.getElementById(`edit-item-${i}-img`).value = guardSettings.items[i].img || "";
+            } else {
+                document.getElementById(`edit-item-${i}-name`).value = "";
+                document.getElementById(`edit-item-${i}-goal`).value = "";
+                document.getElementById(`edit-item-${i}-img`).value = "";
+            }
+        }
+
+        // 현황판 UI 업데이트
+        const statusBox = document.getElementById('admin-funding-status');
+        if(statusBox) {
+            statusBox.innerHTML = '';
+            let hasItems = false;
+            for(let i=0; i<3; i++) {
+                if (guardSettings.items && guardSettings.items[i] && guardSettings.items[i].name) {
+                    hasItems = true;
+                    let currentFund = (guardState.itemFunds && guardState.itemFunds[i]) ? guardState.itemFunds[i] : 0;
+                    let goalFund = guardSettings.items[i].goal || 0;
+                    let isDone = currentFund >= goalFund ? '<span style="color:#27ae60; font-weight:bold;">(달성!)</span>' : '';
+                    statusBox.innerHTML += `<div style="margin-bottom:5px;">- ${guardSettings.items[i].name}: <b>${currentFund}</b> / ${goalFund} ✨ ${isDone}</div>`;
+                }
+            }
+            if(!hasItems) statusBox.innerHTML = '등록된 펀딩 아이템이 없습니다.';
+        }
+    }
+
+    function strokeGuardian(event) {
+        if (myAttacks <= 0) return alert("남은 행동권이 없습니다! (레이드 공격권과 공유됩니다)");
+        const uid = auth.currentUser.uid;
+        showEmojiEffect(event, ['❤️', '✨', '🎵']);
+        
+        db.ref(`users/${uid}/attacks`).transaction(a => Math.max(0, a - 1));
+        
+        let localTriggerHatch = false;
+        let localTriggerBuff = false;
+
+        db.ref('guardian/state').transaction(state => {
+            localTriggerHatch = false;
+            localTriggerBuff = false;
+            
+            let currentState = state ? Object.assign({}, state) : { currentStrokes: 0, currentFed: 0, itemFunds: {}, stage: 0 };
+            
+            currentState.currentStrokes = Number(currentState.currentStrokes || 0) + 1;
+            let stg = Number(currentState.stage || 0);
+            let goal = Number(guardSettings.hatchGoal) || 100;
+            
+            if (stg === 0 && currentState.currentStrokes >= goal) {
+                currentState.stage = 1;
+                currentState.currentStrokes = currentState.currentStrokes % goal; 
+                localTriggerHatch = true;
+            } 
+            else if (stg >= 1 && currentState.currentStrokes >= goal) {
+                currentState.currentStrokes = currentState.currentStrokes % goal; 
+                localTriggerBuff = true;
+            }
+            
+            delete currentState.triggerHatch;
+            delete currentState.triggerBuff;
+            return currentState;
+        }, (error, committed) => {
+            if (committed) {
+                if (localTriggerHatch) {
+                    sendGlobalNotice("🎉 경축! 모두의 사랑으로 빈이가 무사히 부화했습니다!", 500);
+                }
+                if (localTriggerBuff) {
+                    triggerRandomBuff('stroke');
+                }
+            }
+        });
+    }
+
+    function feedGuardian(event) {
+        if (mySoul < 100) return alert("소울이 부족합니다!");
+        const uid = auth.currentUser.uid;
+        showEmojiEffect(event, ['🍖', '🦴', '😋']);
+        
+        db.ref(`users/${uid}/soul`).transaction(s => Math.max(0, s - 100));
+        
+        let localTriggerBuff = false;
+
+        db.ref('guardian/state').transaction(state => {
+            localTriggerBuff = false;
+            
+            let currentState = state ? Object.assign({}, state) : { currentStrokes: 0, currentFed: 0, itemFunds: {}, stage: 0 };
+            
+            currentState.currentFed = Number(currentState.currentFed || 0) + 100;
+            let goal = Number(guardSettings.feedGoal) || 1000;
+            
+            if (currentState.currentFed >= goal) {
+                currentState.currentFed = currentState.currentFed % goal; 
+                localTriggerBuff = true;
+            }
+            
+            delete currentState.triggerBuff;
+            return currentState;
+        }, (error, committed) => {
+            if (committed && localTriggerBuff) {
+                triggerRandomBuff('feed');
+            }
+        });
+    }
+
+    function fundShopItem(index, event) {
+        if (mySoul < 100) return alert("소울이 부족합니다!");
+        const uid = auth.currentUser.uid;
+        showEmojiEffect(event, ['🪙', '✨', '🎁']);
+        
+        db.ref(`users/${uid}/soul`).transaction(s => Math.max(0, s - 100));
+        
+        // 펀딩 로그 추가
+        writeLog(myNickname, 100, `수호수 방 꾸미기 기부 (${guardSettings.items[index].name})`, "funding");
+        
+        db.ref(`guardian/state/itemFunds/${index}`).transaction(f => (f || 0) + 100).then(result => {
+            let itemName = guardSettings.items[index].name;
+            let itemGoal = parseInt(guardSettings.items[index].goal);
+            if (result.snapshot.val() === itemGoal) {
+                sendGlobalNotice(`🎁 펀딩 달성! 빈이의 방에 [${itemName}]이(가) 추가되었습니다!`, 0);
+            }
+        });
+    }
+
+    function triggerRandomBuff(type) {
+        const rand = Math.random() * 100;
+        let msg = "";
+        
+        if (type === 'stroke') {
+            if (rand < 35) {
+                msg = "🎁 빈이의 응원! 전원에게 [공격권 1회]가 추가로 지급되었습니다!";
+                db.ref('users').once('value').then(snap => {
+                    let updates = {};
+                    snap.forEach(child => { if(child.key !== MASTER_ID) updates[child.key + '/attacks'] = Math.min((child.val().attacks||0) + 1, 10); });
+                    db.ref('users').update(updates);
+                });
+                sendGlobalNotice(msg, 0); 
+            } else if (rand < 65) {
+                let dmg = Math.floor(expectedDailyDmg * 0.1); 
+                msg = `⚡ 빈이의 벼락 공격! 마왕에게 [${dmg.toLocaleString()}] 데미지를 입혔습니다!`;
+                db.ref('boss/hp').transaction(hp => Math.max((hp||0) - dmg, 0));
+                alert(msg); 
+            } else {
+                msg = "🐶 빈이가 머리를 쓰다듬자 기분 좋게 꼬리를 흔듭니다. (아무 일도 일어나지 않았습니다..)";
+                alert(msg); 
+            }
+        } 
+        else if (type === 'feed') {
+            if (rand < 45) {
+                msg = "🌟 소울의 비! 빈이가 든든하게 먹고 모두에게 [100✨]을 나누어 줍니다!";
+                sendGlobalNotice(msg, 100);
+            } else if (rand < 60) {
+                msg = "💰 잭팟!! 밥을 먹은 빈이가 귀한 것을 물어왔습니다! 전원에게 [학급화폐 100원] 지급! (선생님께 요청하세요)";
+                sendGlobalNotice(msg, 0); 
+            } else {
+                msg = "🐶 빈이가 배불리 밥을 먹고 바닥에 드러누워 낮잠을 잡니다. (아무 일도 일어나지 않았습니다..)";
+                alert(msg); 
+            }
+        }
+    }
+
+    function sendGlobalNotice(reason, amount) {
+        db.ref('users').once('value').then(snap => {
+            snap.forEach(child => {
+                if(child.key !== MASTER_ID) {
+                    db.ref(`users/${child.key}/notifications`).push({ reason: reason, amount: amount, timestamp: firebase.database.ServerValue.TIMESTAMP });
+                    if(amount > 0) db.ref(`users/${child.key}/soul`).transaction(s => (s||0) + amount);
+                }
+            });
+        });
+    }
+
+    function saveGuardianSettings() {
+        let itemsArr = [];
+        for(let i=0; i<3; i++) {
+            let n = document.getElementById(`edit-item-${i}-name`).value.trim();
+            let g = parseInt(document.getElementById(`edit-item-${i}-goal`).value) || 0;
+            let img = document.getElementById(`edit-item-${i}-img`).value.trim();
+            if(n) itemsArr.push({ name: n, goal: g, img: img });
+            else itemsArr.push({}); 
+        }
+
+        let newSet = {
+            title: document.getElementById('edit-guard-title').value,
+            hatchGoal: parseInt(document.getElementById('edit-guard-stroke-goal').value) || 100,
+            feedGoal: parseInt(document.getElementById('edit-guard-feed-goal').value) || 1000,
+            imgEgg: document.getElementById('edit-guard-img-egg').value,
+            imgPet: document.getElementById('edit-guard-img-pet').value,
+            items: itemsArr
+        };
+        db.ref('guardian/settings').update(newSet).then(() => alert("저장 완료!"));
+    }
+
+    function resetGuardianSeason() {
+        if(!confirm("진행 중인 펀딩과 수호수 상태를 모두 초기화하고 새 시즌을 시작하시겠습니까?")) return;
+        db.ref('guardian/state').set({ currentStrokes: 0, currentFed: 0, itemFunds: {}, stage: 0 }).then(() => {
+            writeLog("시스템", 0, "수호수 시즌 초기화", "system");
+            alert("새로운 수호수 시즌이 시작되었습니다!");
+        });
+    }
+
+    function showRewardPopup(reason, amount, noteId) {
+        document.getElementById('reward-reason').innerHTML = reason;
+        document.getElementById('reward-amount').innerText = amount > 0 ? `+${amount}✨` : '';
+        document.getElementById('reward-popup').style.display = 'block';
+        window.currentNoteId = noteId;
+    }
+
+    function openTitleBook() {
+        const container = document.getElementById('title-list-container');
+        container.innerHTML = '';
+        TITLE_DATA.forEach(t => {
+            const isUnlocked = myUnlockedTitles.includes(t.id);
+            const isEquipped = (myEquippedTitle === t.name);
+            let btnHtml = isUnlocked ? (isEquipped ? `<button disabled style="width:80px; font-size:0.8rem; margin:0; background:#2ecc71; color:white;">장착 중</button>` : `<button onclick="equipTitle('${t.name}')" class="btn-main" style="width:80px; font-size:0.8rem; margin:0; padding:10px;">장착</button>`) : `<div style="font-size:1.5rem;">🔒</div>`;
+            container.innerHTML += `<div class="title-item ${isUnlocked ? 'unlocked' : 'locked'}"><div><div style="font-weight:bold; color:#d35400; font-size:1.1rem;">${isUnlocked ? t.name : '???'}</div><div style="font-size:0.8rem; color:#666;">힌트: ${t.hint}</div></div><div>${btnHtml}</div></div>`;
+        });
+        document.getElementById('title-book-modal').style.display = 'flex';
+    }
+
+    function closeTitleBook() { document.getElementById('title-book-modal').style.display = 'none'; }
+    function equipTitle(tName) { db.ref(`users/${auth.currentUser.uid}/equippedTitle`).set(tName).then(() => { alert(`[${tName}] 칭호를 장착했습니다!`); closeTitleBook(); }); }
+
+    function closeRewardPopup() {
+        const uid = auth.currentUser.uid;
+        document.getElementById('reward-popup').style.display = 'none';
+        if(window.currentNoteId) {
+            const noteIdToRemove = window.currentNoteId;
+            window.currentNoteId = null; 
+            db.ref(`users/${uid}/notifications/${noteIdToRemove}`).remove();
+        }
+    }
+
+    function castSacrificeBuff() {
+        if (mySoul < 1000) return alert("소울 부족!");
+        if (!confirm("1,000 소울을 소모하여 반 전체에게 버프를 쏩니다!")) return;
+        const myUid = auth.currentUser.uid;
+        incrementStat('totalSoulSpent', 1000); incrementStat('sacrificeCount', 1);
+        db.ref('users/' + myUid + '/soul').transaction(s => s - 1000).then(() => {
+            for (let uid in allUsersData) {
+                if (allUsersData[uid].loginID !== MASTER_ID && !allUsersData[uid].deleteTimestamp) {
+                    db.ref(`users/${uid}/buffAttacks/${new Date().getTime()}_${myUid}`).set({ casterUid: myUid, casterName: myNickname, count: 1 });
+                }
+            }
+            writeLog(myNickname, 1000, "영웅의 희생(반 전체 버프)", "soul");
+            alert("버프 발동!");
+        });
+    }
+
+    function attackBoss(type, buffId = null, casterUid = null) {
+        if (bossCurrentHp <= 0) return alert("이미 처치되었습니다!");
+        
+        let dmg = 0;
+        let isCrit = false;
+
+        if (type === 'normal') {
+            if (myAttacks <= 0) return alert("공격권 부족!");
+            const roll = rollAttack(myLevel, mySkillLv);
+            dmg = roll.damage;
+            isCrit = roll.isCrit;
+            db.ref(`users/${auth.currentUser.uid}/attacks`).transaction(a => Math.max(0, a - 1));
+            db.ref(`users/${auth.currentUser.uid}/totalDamage`).transaction(d => (d || 0) + dmg);
+            incrementStat('attackCount', 1); if(isCrit) incrementStat('critCount', 1);
+        } else if (type === 'buff') {
+            const roll = rollAttack(myLevel, mySkillLv); 
+            dmg = roll.damage;
+            isCrit = roll.isCrit;
+            db.ref(`users/${auth.currentUser.uid}/buffAttacks/${buffId}/count`).transaction(c => Math.max(0, c - 1));
+            db.ref(`users/${casterUid}/totalDamage`).transaction(d => (d || 0) + dmg);
+            incrementStat('buffUsedCount', 1);
+        }
+
+        db.ref('boss/hp').transaction(hp => Math.max((hp||0)-dmg, 0)).then(() => {
+            if(bossCurrentHp - dmg <= 0) incrementStat('lastHitCount', 1);
+        });
+        
+        const container = document.getElementById('main-container');
+        container.classList.add(isCrit ? 'crit-shake-effect' : 'shake-effect');
+        setTimeout(() => container.classList.remove(isCrit ? 'crit-shake-effect' : 'shake-effect'), 300);
+        showDamageText(dmg, isCrit);
+    }
+
+    function showDamageText(dmg, isCrit) {
+        const bossArea = document.getElementById('raid-boss-area');
+        const rect = bossArea.getBoundingClientRect();
+        const offsetX = (Math.random() - 0.5) * 80; 
+        const offsetY = (Math.random() - 0.5) * 80;
+        const textDiv = document.createElement('div');
+        textDiv.innerHTML = isCrit ? `<div style="font-size:1.5rem; color:#f1c40f; text-shadow:2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;">크리티컬!</div>-${dmg.toLocaleString()}` : `-${dmg.toLocaleString()}`;
+        textDiv.style.cssText = `position:fixed; left:${rect.left + rect.width/2 + offsetX}px; top:${rect.top + rect.height/2 + offsetY}px; transform:translate(-50%, -50%); color:${isCrit?'#f1c40f':'#ff4757'}; font-size:${isCrit?'4.5rem':'3.5rem'}; font-weight:900; z-index:10000; pointer-events:none; transition:all 0.8s; text-shadow:2px 2px 0 #000;`;
+        document.body.appendChild(textDiv);
+        setTimeout(() => { textDiv.style.top = `${rect.top - 50}px`; textDiv.style.opacity = '0'; }, 20);
+        setTimeout(() => textDiv.remove(), 850);
+    }
+
+    function requestDelete(uid, name) {
+        if(!confirm(`정말 [${name}] 학생의 계정을 삭제하시겠습니까?\n(24시간 후 파기)`)) return;
+        db.ref(`users/${uid}/deleteTimestamp`).set(Date.now() + (24 * 60 * 60 * 1000));
+        alert("삭제 대기 상태로 전환되었습니다.");
+    }
+
+    function logout() { auth.signOut().then(() => location.reload()); }
+</script>
+</body>
+</html>
